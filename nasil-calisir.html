@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift Search nasıl çalışır?</title>
+<style>
+  :root {
+    --bg: #1E2025;
+    --panel: #262930;
+    --panel2: #2D3038;
+    --line: #3A3E47;
+    --text: #D8DBE0;
+    --muted: #9AA0AA;
+    --accent: #5BA3E0;
+    --warn: #E0B05B;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  header.top { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; }
+  header.top svg { flex: 0 0 auto; width: 64px; height: 64px; }
+  h1 { font-size: 1.9rem; margin: 0; line-height: 1.2; }
+  .subtitle { color: var(--muted); margin: 4px 0 0; }
+  h2 {
+    font-size: 1.4rem;
+    margin: 56px 0 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 16px;
+  }
+  h3 { font-size: 1.1rem; margin: 28px 0 8px; color: #fff; scroll-margin-top: 16px; }
+  p { margin: 10px 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 4px 0; }
+  strong { color: #fff; }
+  code {
+    font-family: Consolas, "Cascadia Mono", Menlo, monospace;
+    font-size: 0.92em;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 5px;
+    word-break: break-word;
+  }
+  kbd {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 0.85em;
+    display: inline-block;
+    min-width: 1.6em;
+    text-align: center;
+    padding: 1px 7px;
+    border: 1px solid #4A4F5A;
+    border-bottom-width: 3px;
+    border-radius: 5px;
+    background: var(--panel2);
+    color: #fff;
+    white-space: nowrap;
+  }
+  .toc {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin: 24px 0;
+  }
+  .toc strong { display: block; margin-bottom: 6px; }
+  .toc ol { margin: 0; columns: 2; column-gap: 32px; }
+  .toc li { break-inside: avoid; }
+  .box {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 16px 0;
+  }
+  .box.warn { border-left-color: var(--warn); }
+  .box p:first-child { margin-top: 0; }
+  .box p:last-child { margin-bottom: 0; }
+  .term { color: var(--muted); font-size: 0.95em; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-size: 0.95em;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  th { background: var(--panel); color: #fff; font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  .steps { counter-reset: s; list-style: none; padding-left: 0; }
+  .steps > li {
+    counter-increment: s;
+    position: relative;
+    padding-left: 40px;
+    margin: 10px 0;
+  }
+  .steps > li::before {
+    content: counter(s);
+    position: absolute;
+    left: 0; top: 1px;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #10141A;
+    font-weight: 700;
+    font-size: 0.9em;
+    text-align: center;
+    line-height: 26px;
+  }
+  .flow {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 12px 0;
+  }
+  .chip {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.92em;
+  }
+  .chip.on { background: var(--accent); color: #10141A; border-color: var(--accent); font-weight: 600; }
+  .arrow { color: var(--muted); }
+  footer { margin-top: 64px; color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (max-width: 640px) {
+    body { font-size: 15px; }
+    .wrap { padding: 20px 14px 60px; }
+    h1 { font-size: 1.5rem; }
+    header.top svg { width: 48px; height: 48px; }
+    .toc ol { columns: 1; }
+    th, td { padding: 6px 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <!-- Shift Search logo: grey magnifier ring and handle, blue chevron, dark rounded tile (tools\IconGen geometry, 512 grid) -->
+  <svg viewBox="0 0 512 512" role="img" aria-label="Shift Search simgesi">
+    <rect x="0" y="0" width="512" height="512" rx="96" ry="96" fill="#1E2025" stroke="#3A3E47" stroke-width="6"/>
+    <line x1="309.5" y1="309.5" x2="412" y2="412" stroke="#D8DBE0" stroke-width="50" stroke-linecap="round"/>
+    <circle cx="218" cy="218" r="122" fill="none" stroke="#D8DBE0" stroke-width="34"/>
+    <polyline points="194.9,164 246.2,218 194.9,272" fill="none" stroke="#5BA3E0" stroke-width="36"
+              stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div>
+    <h1>Shift Search nasıl çalışır?</h1>
+    <p class="subtitle">Bilgisayarınızdaki dosyaları, programları, e-postaları ve web geçmişini tek kutudan bulan küçük bir Windows aracı.</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="İçindekiler">
+  <strong>İçindekiler</strong>
+  <ol>
+    <li><a href="#nedir">Shift Search nedir?</a></li>
+    <li><a href="#kurulum">Kurulum ve ilk açılış</a></li>
+    <li><a href="#acmak">Aramayı açmak: kısayol ve simge</a></li>
+    <li><a href="#tarama">Dosyalar nasıl taranır?</a></li>
+    <li><a href="#durum">Tarama durumu sayfası</a></li>
+    <li><a href="#arama">Arama ve sıralama nasıl çalışır?</a></li>
+    <li><a href="#yazim">Arama kutusuna neler yazılabilir?</a></li>
+    <li><a href="#tarih">Tarihle arama</a></li>
+    <li><a href="#gelismis">Gelişmiş arama</a></li>
+    <li><a href="#bolumler">Sonuç bölümleri: dosyalar, programlar, e-posta, web</a></li>
+    <li><a href="#klavye">Klavye kısayolları ve eylemler</a></li>
+    <li><a href="#klasorde">Gezgin'den “Bu klasörde ara”</a></li>
+    <li><a href="#ag">Ağ klasörlerinde arama (salt okunur)</a></li>
+    <li><a href="#guncelleme">Otomatik güncelleme</a></li>
+    <li><a href="#gizlilik">Gizlilik: verileriniz nerede?</a></li>
+    <li><a href="#ayarlar">Ayarlar sayfaları</a></li>
+    <li><a href="#sss">Sorun giderme ve sık sorulanlar</a></li>
+    <li><a href="#kaldirma">Kaldırma</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="nedir">1. Shift Search nedir?</h2>
+<p>
+  Shift Search, bilgisayarınızın herhangi bir yerinde bir tuşa basınca ekranın ortasında açılan bir arama kutusudur.
+  Yazmaya başladığınız anda, harf harf, adı uyan dosyalar, klasörler ve programlar listelenir. Seçip
+  <kbd>Enter</kbd>'a bastığınızda açılır.
+</p>
+<p>
+  Bunu hızlı yapabilmek için Shift Search arka planda bilgisayarınızdaki dosya ve klasör <strong>adlarının</strong>
+  bir listesini tutar. Bu listeye <strong>dizin</strong> denir.
+  <span class="term">(Dizin: bir kitabın sonundaki “kavram dizini” gibi; neyin nerede olduğunu gösteren, önceden hazırlanmış bir liste.)</span>
+  Arama yaparken diskler tek tek dolaşılmaz, bu hazır listeye bakılır; bu yüzden sonuçlar anında gelir.
+</p>
+<div class="box">
+  <p><strong>Önemli:</strong> Shift Search dosyaların <strong>adlarında</strong> ve bulundukları klasörlerin adlarında arar,
+  dosyaların <strong>içindeki yazılarda</strong> aramaz. (E-postalar bunun dışında: onların konusu, kişileri ve metni aranır.)</p>
+</div>
+<p>Kutudan şunları bulabilirsiniz:</p>
+<ul>
+  <li><strong>Dosya ve klasörler</strong> — bilgisayarınızdaki yerel disklerde.</li>
+  <li><strong>Programlar</strong> — Başlat menüsündeki ve masaüstündeki programlar, “Uygulama” etiketiyle.</li>
+  <li><strong>E-postalar</strong> — bilgisayarınızda Thunderbird kullanıyorsanız.</li>
+  <li><strong>Web sayfaları</strong> — Chrome ve Edge'de açtığınız sayfalar ve yer imleri.</li>
+  <li><strong>Ağ klasörleri</strong> — sizin eklediğiniz ortak ağ klasörleri (ayrı bir “Ağ” modunda).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="kurulum">2. Kurulum ve ilk açılış</h2>
+<p>Ayrı bir kurulum programı yoktur. Her şey tek bir dosyanın içindedir: <code>Shift Search.exe</code>.</p>
+<ol class="steps">
+  <li><code>Shift Search.exe</code> dosyasını indirin.</li>
+  <li>Dosyayı istediğiniz bir klasöre koyun (örneğin <code>D:\Programlar\</code> ya da Belgeler'in içinde bir klasör). Nereye koyduğunuz fark etmez, ama sonradan sık sık yerini değiştirmemeniz iyi olur.</li>
+  <li>Dosyaya çift tıklayın. Bu kadar.</li>
+</ol>
+<ul>
+  <li><strong>Yönetici izni gerekmez.</strong> Program sizin kullanıcı hesabınızla, normal yetkilerle çalışır.</li>
+  <li><strong>.NET ya da başka bir şey kurmanız gerekmez.</strong> Gerekli her şey exe dosyasının içine gömülüdür.
+    <span class="term">(.NET: bazı Windows programlarının çalışmak için ihtiyaç duyduğu bir Microsoft altyapısı.)</span></li>
+  <li>İnternetten indirilen ve imzası olmayan programlarda Windows bir uyarı penceresi gösterebilir (“Windows bilgisayarınızı korudu”). Bu durumda <strong>Ek bilgi → Yine de çalıştır</strong> ile açabilirsiniz.</li>
+</ul>
+<p>
+  İlk açılışta ekranın sağ altında küçük bir bildirim çıkar: <em>“Shift Search çalışıyor. Aramak için …”</em> ve hangi tuşa
+  basacağınızı söyler. Program görünür bir pencere açmaz; saatin yanındaki simge alanında (sistem tepsisi) bekler.
+</p>
+<p>
+  Program zaten çalışırken exe'ye tekrar çift tıklarsanız ikinci bir kopya açılmaz; çalışan kopyanın arama kutusu öne gelir.
+</p>
+
+<h3>Windows ile başlat</h3>
+<p>
+  Shift Search kendiliğinden Windows ile başlamaz; bunu siz açarsınız. İki yerden açılabilir:
+  tepsi simgesinin sağ tık menüsündeki <strong>Windows ile başlat</strong> işareti, ya da <strong>Ayarlar → Genel → Windows ile başlat</strong>.
+  Açıkken bilgisayar her açıldığında Shift Search de arka planda başlar.
+</p>
+<p>
+  Bu ayar Windows'un “oturum açılınca başlayacak programlar” listesine, yalnızca sizin kullanıcı hesabınız için bir satır ekler.
+  Exe dosyasını başka bir klasöre taşırsanız, programı yeni yerinden bir kez açmanız yeter: kayıt kendiliğinden yeni yere çevrilir.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="acmak">3. Aramayı açmak: kısayol ve simge</h2>
+<h3>Kısayol tuşu</h3>
+<!-- NOTE: the code's default hotkey is Alt+Space (HotkeyGesture.Default), not F1. -->
+<p>
+  Hangi programda olursanız olun, kısayol tuşuna basınca arama kutusu, farenin bulunduğu ekranın ortasında açılır.
+  Varsayılan kısayol <kbd>Alt</kbd> + <kbd>Boşluk</kbd>'tur. Aynı tuşa tekrar basmak kutuyu kapatır.
+</p>
+<p>
+  Kısayolu <strong>Ayarlar → Genel → Kısayol → Değiştir</strong> ile değiştirebilirsiniz: “Değiştir”e basıp istediğiniz
+  tuşlara basmanız yeterli. Kısayolda <kbd>Ctrl</kbd>, <kbd>Alt</kbd> ya da <kbd>Win</kbd> tuşlarından biri bulunmalıdır;
+  yalnızca <kbd>F1</kbd>…<kbd>F24</kbd> tuşları tek başına kullanılabilir (örneğin sadece <kbd>F1</kbd>).
+  Seçtiğiniz birleşimi başka bir program kullanıyorsa eski kısayol geçerli kalır.
+</p>
+
+<p>Ayarlar'da “Windows tuşu” seçilebilir; o zaman Başlat menüsü <kbd>Ctrl</kbd>+<kbd>Esc</kbd> ile açılır.</p>
+<p>
+  Program açılırken kısayol başka bir program tarafından tutuluyorsa bir uyarı çıkar. O zaman aramayı tepsi simgesine
+  çift tıklayarak açabilir, kısayolu Ayarlar'dan değiştirebilirsiniz.
+</p>
+
+<h3>Tepsi simgesi</h3>
+<p>
+  Saatin yanındaki büyüteç simgesi Shift Search'tür. Simgenin üzerine gelince tarama durumu yazar.
+  Çift tıklamak aramayı açar. Sağ tıklayınca şu menü çıkar:
+</p>
+<div class="tablewrap"><table>
+  <tr><th>Menü</th><th>Ne yapar?</th></tr>
+  <tr><td>Aramayı aç</td><td>Arama kutusunu açar.</td></tr>
+  <tr><td>Tarama durumu</td><td>Dizinin ne durumda olduğunu gösteren sayfayı açar (<a href="#durum">aşağıda</a>).</td></tr>
+  <tr><td>E-postaları şimdi tara</td><td>Thunderbird'e gelen yeni e-postalara hemen bakar.</td></tr>
+  <tr><td>Ayarlar</td><td>Ayarlar penceresini açar.</td></tr>
+  <tr><td>Yeniden tara</td><td>Bilgisayarın boşta kalmasını beklemeden, düşük öncelikle tüm diskleri yeniden tarar.</td></tr>
+  <tr><td>Windows ile başlat</td><td>İşaretliyse bilgisayar açılınca Shift Search de başlar.</td></tr>
+  <tr><td>Çıkış</td><td>Programı tamamen kapatır.</td></tr>
+</table></div>
+<p>
+  İlk açılışta simge görev çubuğunda “her zaman görünür” yapılır. İsterseniz <strong>Ayarlar → Genel → Simgeyi görev çubuğunda
+  her zaman göster</strong> ile kapatabilirsiniz; o zaman simge görev çubuğundaki <kbd>^</kbd> okunun altındaki menüde durur.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="tarama">4. Dosyalar nasıl taranır?</h2>
+<h3>İlk tarama</h3>
+<p>
+  Shift Search ilk açıldığında henüz bir dizini yoktur. Bilgisayarınızdaki <strong>yerel diskleri</strong> (C:, D: gibi, bilgisayarın
+  içindeki sabit diskler) baştan sona dolaşır ve her dosya ile klasörün adını, yerini ve türünü not eder.
+  <span class="term">(Tarama: diskteki klasörleri tek tek açıp içlerindeki adları listeye yazma işi.)</span>
+</p>
+<p>
+  Bu ilk tarama, diskteki dosya sayısına ve seçtiğiniz tarama hızına göre birkaç dakikadan bir saate kadar sürebilir.
+  Bitmesini beklemeniz gerekmez: Shift Search arka planda çalışırken bilgisayarınızı normal kullanabilirsiniz.
+  Varsayılan “Hafif” hızda tarama yalnızca siz bilgisayarı kullanmıyorken ilerler, bu yüzden toplam süre sizin
+  ne kadar ara verdiğinize bağlıdır. Tarama bitince liste diske kaydedilir; program bir dahaki açılışta hazır listeyle hemen başlar.
+</p>
+
+<h3>Tarama hızı</h3>
+<p><strong>Ayarlar → Tarama → Tarama hızı</strong> bölümünden üç seçenekten birini seçebilirsiniz:</p>
+<div class="tablewrap"><table>
+  <tr><th>Hız</th><th>Ne zaman tarar?</th><th>Bilgisayara etkisi</th></tr>
+  <tr><td><strong>Hafif (önerilen)</strong></td>
+      <td>Yalnızca bilgisayar 2 dakika boyunca kullanılmayınca (ilk taramada 30 saniye). Fareye ya da klavyeye dokunduğunuz an duraklar.</td>
+      <td>En düşük öncelikle ve arada mola vererek çalışır; neredeyse hissedilmez.</td></tr>
+  <tr><td><strong>Dengeli</strong></td>
+      <td>Bilgisayar 15 saniye boşta kalınca. Dokunduğunuzda yine duraklar.</td>
+      <td>Biraz daha hızlı, yine düşük öncelikli.</td></tr>
+  <tr><td><strong>Maksimum</strong></td>
+      <td>Hemen, beklemeden; tüm diskleri aynı anda tarar ve siz çalışırken de durmaz.</td>
+      <td>En hızlısı ama tarama süresince bilgisayar yavaşlayabilir.</td></tr>
+</table></div>
+<p>
+  “Boşta” derken: fareye ve klavyeye dokunulmadığı süre kastedilir. Tepsi menüsündeki <strong>Yeniden tara</strong> ya da
+  Ayarlar'daki <strong>Dosyaları şimdi tara</strong> düğmesi, boşta kalmayı beklemeden ama düşük öncelikle taramayı başlatır.
+</p>
+
+<h3>Canlı güncelleme</h3>
+<p>
+  İlk taramadan sonra Shift Search diskleri sürekli yeniden taramaz. Bunun yerine Windows'tan “bu klasörde bir şey değişti”
+  haberlerini dinler. Yeni bir dosya kaydettiğinizde, bir dosyayı sildiğinizde, adını değiştirdiğinizde ya da taşıdığınızda
+  liste birkaç saniye içinde kendiliğinden güncellenir.
+  <span class="term">(Bu dinleme işine “dosya değişikliği izleme” denir; bilgisayarı yormaz.)</span>
+</p>
+<p>
+  Bunun üstüne, gözden kaçan bir şey kalmasın diye günde bir kez tam bir yeniden tarama yapılır — yine seçtiğiniz hızın
+  kurallarına göre, yani “Hafif”te yalnızca bilgisayar boştayken.
+</p>
+
+<h3>Neler taranmaz?</h3>
+<ul>
+  <li><strong>Bulut sürücüleri:</strong> Google Drive gibi bilgisayarda disk gibi görünen bulut sürücüleri kendiliğinden atlanır (orada her klasörü açmak internetten dosya indirmeye yol açabilir).</li>
+  <li><strong>Ağ sürücüleri ve paylaşımlar:</strong> yerel taramaya girmez. Onlar için ayrı, salt okunur bir “Ağ” bölümü vardır (<a href="#ag">aşağıda</a>).</li>
+  <li><strong>Sistem yerleri:</strong> Windows klasörünün ve geçici dosyalar klasörünün içi, her kullanıcının <code>AppData</code> klasörü (programların kendi ayar ve önbellek dosyaları), Geri Dönüşüm Kutusu, “System Volume Information” ve gizli sistem dosyaları.</li>
+  <li><strong>Geliştirici klasörleri:</strong> <code>node_modules</code> ve <code>.git</code> klasörleri listede görünür ama içleri taranmaz.</li>
+  <li><strong>Hariç tutulan klasörler:</strong> sizin <strong>Ayarlar → Arama → Hariç tutulan klasörler</strong> listesine eklediğiniz klasörler. Bunlar taranmaz ve aramada hemen görünmez olur. Listeden çıkardığınız bir klasör, bir sonraki taramada geri gelir.</li>
+</ul>
+
+<h3>Gizlenen uzantılar (“Daha fazla göster”)</h3>
+<p>
+  Bazı dosyalar diskte çok fazla bulunur ama insanlar onları neredeyse hiç aramaz: program parçaları, geçici dosyalar,
+  kayıt (log) dosyaları, yazılım kütüphaneleri gibi. Bunlar <strong>silinmez ve listeden atılmaz</strong>; yalnızca
+  sonuçların en altına, <strong>“Daha fazla göster (N gizli sonuç)”</strong> satırının arkasına alınır. O satıra tıklayınca ya da
+  seçip <kbd>Enter</kbd>'a basınca hepsi listelenir.
+</p>
+<p>Şu durumlarda bu dosyalar geri tutulmaz, doğrudan listelenir:</p>
+<ul>
+  <li>Uzantıyı özellikle yazdıysanız (örneğin <code>.log</code>),</li>
+  <li>Dosyayı daha önce Shift Search'ten açtıysanız,</li>
+  <li>Başka sonuç çok azsa (3'ten az).</li>
+</ul>
+<p>
+  Hangi uzantıların gizleneceği <strong>Ayarlar → Gizlenen uzantılar</strong> sayfasında gruplar hâlinde (Sistem; Geçici ve kayıt
+  dosyaları; Geliştirme ve derleme; Kütüphane ve paketler; Diğer) işaretlenebilir. Listede olmayan bir türü de ekleyebilirsiniz.
+  Bir sonuca sağ tıklayıp <em>“'.xyz' uzantılı dosyaları gizle”</em> ya da <em>“… tekrar göster”</em> de diyebilirsiniz.
+  <strong>Varsayılanlara dön</strong> ilk hâline getirir. Belgeler, çizimler, resim ve videolar, arşivler ve programlar hiçbir zaman bu listede değildir.
+</p>
+
+<h3>Öncelikli klasörler</h3>
+<p>
+  En çok çalıştığınız klasörleri <strong>Ayarlar → Arama → Öncelikli klasörler</strong> listesine ekleyebilirsiniz
+  (örneğin <code>D:\Projeler</code>). Bu klasörlerin içindekiler aramada diğerlerinden önce gelir; özellikle bu klasörün doğrudan
+  altındaki klasörlerin adını tam yazarsanız o klasör en üstte çıkar. Yeni kurulumda bu liste boştur; herkes kendi klasörlerini ekler.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="durum">5. Tarama durumu sayfası</h2>
+<p>
+  Tepsi menüsündeki <strong>Tarama durumu</strong> (ya da Ayarlar penceresindeki aynı adlı sayfa) dizinin ne durumda olduğunu canlı gösterir:
+</p>
+<ul>
+  <li><strong>Genel durum</strong> — örneğin “Bilgisayarın boşta kalması bekleniyor”, “Taranıyor…”, “Duraklatıldı — bilgisayarı kullanıyorsun” ya da “Güncel — tarama tamamlandı”. Tarama sırasında bir yüzde ve bilgisayarın kaç saniyedir boşta olduğu, taramanın kaç saniye sonra başlayacağı da yazar.</li>
+  <li><strong>Sürücüler</strong> — her disk için kaç öğenin dizinde olduğu ve tarama ilerlemesi. Yüzde yaklaşık bir değerdir; atlanan klasörler (örneğin Windows) yüzünden tarama bitince birden %100'e atlayabilir.</li>
+  <li><strong>Ayrıntılar</strong> — dizindeki öğe sayısı, bu taramada bulunanlar, şu an taranan klasör, geçen süre, son tam tarama, sonraki tam tarama, son taramadan beri eklenen ve silinen dosya sayısı, dizin dosyasının boyutu.</li>
+  <li><strong>E-postalar</strong> ve <strong>Ağ</strong> — e-posta dizininin ve her ağ klasörünün durumu (“tamam”, “taranıyor”, “sırada”, “ulaşılamıyor”); burada <strong>Ağı şimdi tara</strong> düğmesi de vardır.</li>
+</ul>
+<p>
+  Bir dosyayı bulamıyorsanız ilk bakılacak yer burasıdır: tarama bitmemiş olabilir ya da dosyanın olduğu disk taranmıyor olabilir.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="arama">6. Arama ve sıralama nasıl çalışır?</h2>
+<h3>Yazdıkça arama</h3>
+<p>
+  Kutuya yazdığınız her harfle arama yeniden yapılır; beklemeniz ya da <kbd>Enter</kbd>'a basmanız gerekmez.
+  Yazmak her zaman önceliklidir: hızlı yazarken eski aramanın sonucu beklenmez, en son yazdığınız gösterilir.
+  En fazla 50 dosya/klasör sonucu listelenir; aradığınız yoksa bir kelime daha ekleyip daraltın.
+</p>
+<h3>Kelimeler nasıl eşleşir?</h3>
+<ul>
+  <li><strong>Büyük/küçük harf ve Türkçe harfler fark etmez.</strong> <code>sozlesme</code> yazınca “Sözleşme.docx” de bulunur; ş/s, ı/i, ö/o, ü/u, ç/c, ğ/g aynı sayılır. Aksanlı harfler (é, à…) da düz harf gibi eşleşir.</li>
+  <li><strong>Birden fazla kelime, sırası önemli değil.</strong> <code>rapor mart</code> yazınca adında hem “rapor” hem “mart” geçen dosyalar gelir; “Mart_Raporu.xlsx” de bulunur.</li>
+  <li><strong>Klasör adları da sayılır.</strong> Bir kelime dosyanın kendi adında değil, bulunduğu klasörlerden birinin adında geçse de olur. Örneğin <code>projeler fatura</code>, <code>D:\Projeler\2024\fatura.pdf</code> dosyasını bulur. (Sürücü harfi, yani “D:” sayılmaz.)</li>
+  <li><strong>Kelimenin bir parçası yeter.</strong> <code>rap</code> yazınca “rapor.xlsx” bulunur; ama adı tam ya da baştan uyanlar daha üstte çıkar.</li>
+</ul>
+
+<h3>Sıralama: hangi sonuç neden üstte?</h3>
+<p>Sonuçlar, kabaca şu sırayla öne geçer:</p>
+<ol>
+  <li><strong>Adı tam uyan programlar</strong> (ör. <code>excel</code> → Excel), sonra <strong>öncelikli klasörlerin doğrudan altında adı tam uyan klasörler</strong>.</li>
+  <li><strong>Adı baştan uyan programlar</strong> ve öncelikli klasörlerin altındaki benzer eşleşmeler.</li>
+  <li>Geri kalan her şey, şu ölçülere göre:
+    <ul>
+      <li>Kelimelerin kaçı dosyanın <em>kendi adında</em> geçiyor (klasör adında geçenlere göre önce gelir),</li>
+      <li>Ne kadar iyi uyuyor: adın tamamı &gt; uzantısız adın tamamı &gt; adın başı &gt; bir kelimenin başı &gt; adın içinde bir yer,</li>
+      <li>Ne kadar sık ve yakın zamanda açtığınız (aşağıda),</li>
+      <li>Öncelikli bir klasörün içinde mi,</li>
+      <li>Kelime klasör adında geçiyorsa, o klasör ne kadar yakın (bir üst klasör, daha uzak klasörden önce gelir),</li>
+      <li>Son olarak, yolu kısa olan önce gelir.</li>
+    </ul>
+  </li>
+  <li>En sonda “Daha fazla göster” arkasındaki gizlenen dosyalar.</li>
+</ol>
+
+<h3>Shift Search sizi öğrenir</h3>
+<p>
+  Shift Search'ten açtığınız her dosya, klasör ve program not edilir. Sık ve yakın zamanda açtıklarınız aynı aramada
+  biraz daha yukarı çıkar. Bu etki zamanla azalır (iki haftada yarıya iner): bu hafta üç kez açtığınız bir dosya,
+  geçen bahar on kez açtığınız bir dosyanın önüne geçer. Ama bu öğrenme hiçbir zaman adı tam uyan bir sonucun önüne geçmez.
+</p>
+<p>
+  <strong>Kutu boşken</strong> “Son açılanlar” listelenir: Shift Search'ten en son açtığınız 8 öğe. Artık yerinde olmayanlar
+  gösterilmez. Birini listeden çıkarmak için sağ tıklayıp <strong>Listeden kaldır</strong> deyin (dosyanın kendisine dokunulmaz).
+</p>
+
+<!-- ============================================================ -->
+<h2 id="yazim">7. Arama kutusuna neler yazılabilir?</h2>
+<p>Düz kelimeler çoğu zaman yeter. Daha fazlası için:</p>
+<div class="tablewrap"><table>
+  <tr><th>Yazdığınız</th><th>Anlamı</th><th>Örnek</th></tr>
+  <tr><td><code>kelime kelime</code></td><td>Hepsi adda ya da klasör adlarında geçmeli, sıra fark etmez.</td><td><code>teklif 2024</code></td></tr>
+  <tr><td><code>"tam ifade"</code></td><td>Tırnak içindeki yazı, aynen bu sırayla adda geçmeli.</td><td><code>"yıllık rapor"</code></td></tr>
+  <tr><td><code>-kelime</code></td><td>Adında bu kelime geçenleri çıkarır.</td><td><code>rapor -taslak</code></td></tr>
+  <tr><td><code>.pdf .bin</code></td><td>Yalnızca bu türdeki dosyalar. Birden fazla yazarsanız herhangi biri olabilir. <code>*.pdf</code> ve <code>ext:pdf,bin</code> yazışları da aynı anlama gelir.</td><td><code>fatura .pdf</code></td></tr>
+  <tr><td><code>tür:</code></td><td>Bir dosya türü grubu (<a href="#turler">aşağıda</a>). <code>tür:bin</code> gibi grup adı olmayan bir sözcük, o uzantı demektir.</td><td><code>tür:resim tatil</code></td></tr>
+  <tr><td><code>klasör:</code> / <code>dosya:</code></td><td>Yalnızca klasörler ya da yalnızca dosyalar.</td><td><code>klasör: projeler</code></td></tr>
+  <tr><td>Bir tarih</td><td>O gün ya da o dönemde değiştirilmiş olanlar (<a href="#tarih">aşağıda</a>).</td><td><code>teklif geçen ay</code></td></tr>
+  <tr><td><code>a\b</code></td><td>Ters eğik çizgi içeren yazı, dosyanın tam yolunda geçmeli.</td><td><code>projeler\2024</code></td></tr>
+  <tr><td><code>*</code> ve <code>?</code></td><td><code>*</code> “herhangi birkaç harf”, <code>?</code> “tam bir harf” demektir. Parçalar bu sırayla adda geçmeli. (Bunlar yalnızca dosyanın kendi adına bakar.)</td><td><code>rapor*2024</code>, <code>pro?e</code></td></tr>
+  <tr><td><code>web:</code></td><td>Yalnızca web sonuçları.</td><td><code>web: kargo takip</code></td></tr>
+  <tr><td><code>mail:</code></td><td>Yalnızca e-postalar (<code>posta:</code>, <code>e-posta:</code> de olur).</td><td><code>mail: fatura</code></td></tr>
+  <tr><td><code>kimden:</code></td><td>Göndereni bu olan e-postalar.</td><td><code>kimden:ali sözleşme</code></td></tr>
+</table></div>
+<p>Yalnızca çıkarma (<code>-kelime</code>) içeren bir arama hiçbir şey göstermez; en az bir aranan kelime, tür ya da tarih olmalı.</p>
+
+<h3 id="turler">Dosya türü grupları (<code>tür:</code>)</h3>
+<p>
+  Uzantıları tek tek yazmak yerine bir grup adı kullanabilirsiniz. Türkçe harf yazmasanız da olur: <code>tür:müzik</code> ile <code>tur:muzik</code> aynıdır.
+  Grup adını <code>tür:</code> olmadan yazarsanız (yalnızca <code>belge</code>) normal bir kelime gibi adda aranır.
+  Birden fazla grup ya da uzantı yazarsanız herhangi birine uyanlar listelenir.
+</p>
+<div class="tablewrap"><table>
+  <tr><th>Yazış</th><th>Kapsadığı dosyalar (örnekler)</th></tr>
+  <tr><td><code>tür:resim</code></td><td>.jpg, .png, .gif, .heic, .svg …</td></tr>
+  <tr><td><code>tür:video</code></td><td>.mp4, .mkv, .avi, .mov …</td></tr>
+  <tr><td><code>tür:müzik</code></td><td>.mp3, .wav, .flac, .m4a …</td></tr>
+  <tr><td><code>tür:belge</code></td><td>.pdf, Word, Excel, PowerPoint, .txt, .csv …</td></tr>
+  <tr><td><code>tür:pdf</code>, <code>tür:word</code>, <code>tür:excel</code>, <code>tür:sunum</code></td><td>Yalnızca o programın dosyaları.</td></tr>
+  <tr><td><code>tür:arşiv</code></td><td>.zip, .rar, .7z, .iso …</td></tr>
+  <tr><td><code>tür:cad</code>, <code>tür:solidworks</code></td><td>Çizim ve 3B model dosyaları (.step, .stl, .dwg, SolidWorks parça/montaj/çizim …).</td></tr>
+  <tr><td><code>tür:program</code></td><td>.exe, .msi, .bat, .lnk …</td></tr>
+  <tr><td><code>tür:klasör</code> / <code>tür:dosya</code></td><td><code>klasör:</code> / <code>dosya:</code> ile aynı.</td></tr>
+</table></div>
+<p>
+  Bir uzantıyı ya da türü özellikle yazdığınızda, o dosyalar <a href="#tarama">gizlenen uzantılar</a> arasında olsa bile doğrudan
+  listelenir. Uzantı, tür ya da tarih yazılmış bir aramada programlar (“Uygulama” satırları) gösterilmez.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="tarih">8. Tarihle arama</h2>
+<p>
+  Arama kutusuna bir tarih yazarsanız yalnızca o gün ya da o dönemde <strong>değiştirilmiş</strong> dosya ve klasörler listelenir.
+  <span class="term">(Değiştirilme tarihi: dosyanın en son kaydedildiği zaman; Dosya Gezgini'ndeki “Değiştirme tarihi” sütunuyla aynı.)</span>
+  Tarih kelimelerle birlikte yazılabilir: <code>teklif 26.11.2026</code>. Tarihler Türkçedeki gibi gün önce yazılır.
+</p>
+<div class="tablewrap"><table>
+  <tr><th>Ne aranıyor?</th><th>Yazış örnekleri</th></tr>
+  <tr><td>Bir gün</td><td><code>26.11.2026</code>, <code>26/11/2026</code>, <code>26-11-2026</code>, <code>26.11.26</code> (iki haneli yıl), <code>2026-11-26</code>, <code>2026.11.26</code></td></tr>
+  <tr><td>Ay adıyla bir gün</td><td><code>26 Kasım 2026</code>; yılı yazmazsanız (<code>26 Kasım</code>) bu yıl sayılır</td></tr>
+  <tr><td>Bütün bir ay</td><td><code>Kasım 2026</code>, <code>11.2026</code>, <code>2026-11</code></td></tr>
+  <tr><td>Göreli sözcükler</td><td><code>bugün</code>, <code>dün</code>, <code>bu hafta</code>, <code>geçen hafta</code>, <code>bu ay</code>, <code>geçen ay</code>, <code>bu yıl</code>, <code>geçen yıl</code> (haftalar pazartesi başlar)</td></tr>
+  <tr><td>İki tarih arası</td><td><code>01.11.2026 26.11.2026</code> ya da <code>01.11.2026 - 26.11.2026</code>: iki gün de dahil, sıra fark etmez</td></tr>
+  <tr><td>Bir tarihten sonra</td><td><code>01.11.2026 sonrası</code> (ya da <code>sonra</code>), o gün dahil</td></tr>
+  <tr><td>Bir tarihe kadar</td><td><code>26.11.2026 öncesi</code> (ya da <code>önce</code>), o gün dahil</td></tr>
+</table></div>
+<p>Büyük/küçük harf ve Türkçe harfler fark etmez: <code>kasim</code>, <code>dun</code>, <code>gecen yil</code> da olur.</p>
+
+<h3>Tarih sayılmayanlar</h3>
+<ul>
+  <li>Tek başına bir yıl: <code>2024</code>. Normal bir kelime gibi aranır; böylece “Bütçe_2024.xlsx” gibi dosyaları bulmaya devam edersiniz.</li>
+  <li>Yılı olmayan gün ve ay: <code>26.11</code>.</li>
+  <li>Bir kelimenin içindeki sayılar (ör. bir model kodu ya da sürüm numarası) ve tek başına bir ay adı (<code>Kasım</code>).</li>
+  <li>Tırnak içindeki ya da başında <code>-</code> olan yazılar.</li>
+</ul>
+
+<h3>Sonuçlar nasıl gelir?</h3>
+<ul>
+  <li><strong>Adında tarih geçen dosyalar da bulunur.</strong> <code>26.11.2026</code> yazınca o gün değiştirilmiş dosyaların yanında, adında “26.11.2026” geçenler de gelir. Yalnızca adda aramak istiyorsanız tırnak içine yazın: <code>"26.11.2026"</code>.</li>
+  <li><strong>Yalnızca tarih yazarsanız</strong> (kelime olmadan; ör. <code>dün</code> ya da <code>.pdf bu hafta</code>), o dönemde değişen her şey <strong>en yeniden eskiye</strong> sıralanır.</li>
+  <li>Tarihli bir aramada her satırda yolun yanında değiştirilme zamanı da görünür. Kutunun altında tarih bir etiket olarak çıkar (ör. “Bu hafta · 23 Kas – 29 Kas 2026”); etikete tıklamak tarihi aramadan kaldırır.</li>
+  <li><strong>E-postalar</strong> gönderilme tarihine göre süzülür; konusunda o tarih yazan e-postalar da gelir.</li>
+  <li><strong>Programlar ve web sonuçları</strong> tarihli bir aramada gösterilmez, çünkü onların değiştirilme tarihi yoktur.</li>
+  <li>Dosya türüyle birlikte kullanılabilir: <code>.pdf .bin bu ay</code> bu ay değişmiş PDF ve BIN dosyalarını listeler.</li>
+</ul>
+<div class="box">
+  <p><strong>Eski bir sürümden güncellediyseniz:</strong> eski sürümün dosya listesinde tarihler yoktu. Güncellemeden sonra Shift Search
+  diskleri bir kez yeniden tarar (bilgisayar boştayken). Bu tarama bitene kadar adla arama her zamanki gibi çalışır; tarihli bir
+  aramada ise kutunun altında sarı bir <em>“Tarihler bir sonraki taramadan sonra çalışacak”</em> etiketi görünür. Beklemek
+  istemezseniz tepsi menüsünden <strong>Yeniden tara</strong>'yı seçin.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="gelismis">9. Gelişmiş arama</h2>
+<p>
+  Ne yazacağınızı hatırlamak zorunda değilsiniz. Arama kutusunun sağındaki <strong>süzgeç simgesine</strong> tıklayın ya da
+  <kbd>Ctrl</kbd>+<kbd>G</kbd> (veya <kbd>Ctrl</kbd>+<kbd>F</kbd>) tuşlarına basın; kutunun altında <strong>Gelişmiş arama</strong> paneli açılır:
+</p>
+<ul>
+  <li><strong>Tarih:</strong> hazır seçenekler (Tümü, Bugün, Dün, Bu hafta, Geçen hafta, Bu ay, Bu yıl) ve küçük bir takvim. Takvimde bir güne tıklamak o günü seçer; ardından ikinci bir güne tıklamak iki gün arasını seçer.</li>
+  <li><strong>Tür:</strong> Resim, Video, Müzik, Belge, PDF, Excel, Arşiv, CAD düğmeleri ve istediğiniz uzantıları yazabileceğiniz bir kutu (ör. <code>bin pdf resim</code>).</li>
+  <li><strong>Öğe:</strong> Tümü, yalnızca dosyalar ya da yalnızca klasörler.</li>
+  <li><strong>Yer:</strong> Her yerde, Gezgin'deki klasör ya da Ağ. Bunlar <kbd>Tab</kbd> ile geçilen modların aynısıdır.</li>
+</ul>
+<p>
+  Panel gizli bir arama yapmaz: her seçiminizi <strong>arama kutusuna yazar</strong>. Örneğin “Bu ay” ile “PDF”yi seçerseniz kutuda
+  <code>bu ay tür:pdf</code> gibi bir yazı belirir; kutuya kendiniz yazdığınızda da panel buna göre güncellenir. Böylece kutuda ne
+  arandığını her zaman görürsünüz ve aynı aramayı bir dahaki sefere doğrudan yazabilirsiniz.
+</p>
+<p>
+  Seçilen tarih, tür ve öğe kutunun altında küçük etiketler olarak görünür; bir etikete tıklamak o seçimi kaldırır.
+  Panel açıkken <kbd>Esc</kbd> önce paneli kapatır, ikinci <kbd>Esc</kbd> arama kutusunu kapatır.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="bolumler">10. Sonuç bölümleri: dosyalar, programlar, e-posta, web</h2>
+<h3>Dosyalar, klasörler ve programlar</h3>
+<p>
+  Listenin başında dosya ve klasörler bulunur. Programlar da bunların arasında, yol yerine <strong>“Uygulama”</strong>
+  yazısıyla görünür. Programlar Başlat menüsünden, Microsoft Store uygulamalarından ve masaüstündeki kısayollardan gelir.
+  Eşleşen harfler vurgulanır.
+</p>
+<h3>E-postalar (Thunderbird)</h3>
+<p>
+  Bilgisayarınızda <strong>Thunderbird</strong> e-posta programı kullanıyorsanız, Shift Search Thunderbird'in bu bilgisayarda
+  sakladığı e-postaları okur ve kendi e-posta dizinini kurar. Dosyaların altında <strong>“E-postalar”</strong> başlığıyla ilk 5 e-posta
+  çıkar; <strong>“Daha fazla e-posta göster”</strong> ile daha fazlası listelenir.
+</p>
+<ul>
+  <li>Kelimeler konuda, gönderen ve alıcılarda, ek adlarında ve e-postanın metninde aranır. Konuda geçenler önce, yalnızca metinde geçenler sonra gelir; aynı düzeyde yeni olan öncedir.</li>
+  <li>İlk dizinleme bilgisayar boşta kalınca yapılır; sonra dakikada bir yeni e-postalara bakılır (yalnızca yeni gelenler okunur).</li>
+  <li>Bir e-postayı açınca Thunderbird'de açılır. Bunun için Shift Search e-postanın bir kopyasını kendi klasörüne geçici olarak yazar; bu kopyalar bir gün sonra silinir.</li>
+  <li>Shift Search Thunderbird'in dosyalarına hiçbir şey yazmaz, yalnızca okur.</li>
+  <li><strong>Ayarlar → E-postalar</strong> sayfasından kapatılabilir, yeniden dizinlenebilir ya da Shift Search'ün e-posta dizini silinebilir (e-postalarınız değil, sadece Shift Search'ün listesi).</li>
+</ul>
+<h3>Web (Chrome ve Edge)</h3>
+<p>
+  Chrome ve Edge'de açtığınız sayfalar ve yer imleriniz (tüm profiller) <strong>“Web”</strong> başlığıyla dosyaların altında listelenir.
+  Kelimeler sayfa başlığında ve adreste aranır; başlıkta geçenler, yer imleri ve sık ziyaret edilenler önce gelir.
+</p>
+<ul>
+  <li>Bu bilgiler yalnızca bellekte tutulur, diske ayrı bir kopyası kaydedilmez. (Tarayıcı açıkken geçmiş dosyası kilitli olduğundan, okumak için geçici bir kopya alınır ve hemen silinir.)</li>
+  <li>Değişiklikler dakikada bir, bir de arama kutusunu açtığınızda okunur.</li>
+  <li>Bir web sonucunu açınca sayfa varsayılan tarayıcınızda açılır.</li>
+  <li><strong>Ayarlar → Tarayıcılar</strong> sayfasından kapatılabilir; kapatınca okunan her şey bellekten atılır.</li>
+</ul>
+<p>Bir klasörün içinde ya da “Ağ” modunda ararken e-posta ve web sonuçları gösterilmez; yalnızca dosyalar listelenir.</p>
+
+<!-- ============================================================ -->
+<h2 id="klavye">11. Klavye kısayolları ve eylemler</h2>
+<div class="tablewrap"><table>
+  <tr><th>Tuş</th><th>Ne yapar?</th></tr>
+  <tr><td><kbd>Alt</kbd>+<kbd>Boşluk</kbd> (ya da sizin seçtiğiniz)</td><td>Arama kutusunu açar / kapatır.</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>Sonuçlar arasında gezinir.</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Seçili sonucu açar (dosya kendi programıyla, klasör Dosya Gezgini'nde, program çalışır, e-posta Thunderbird'de, sayfa tarayıcıda).</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Dosyanın bulunduğu klasörü açar ve dosyayı seçili gösterir.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Dosyanın yolunu kopyalar (e-postada konuyu, web sonucunda adresi). Kutuda yazı seçiliyse o yazıyı kopyalar.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Dosyanın kendisini kopyalar; bir klasöre ya da e-postaya yapıştırabilirsiniz. Her zaman kopya olarak yapışır, asla taşınmaz.</td></tr>
+  <tr><td><kbd>Tab</kbd></td><td>Arama alanını değiştirir: Her yerde → Bu klasörde → Ağ → Her yerde (<a href="#klasorde">aşağıda</a>).</td></tr>
+  <tr><td><kbd>Geri</kbd> (Backspace), kutu boşken</td><td>“Bu klasörde” ya da “Ağ” modundan “Her yerde”ye döner.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>G</kbd> ya da <kbd>Ctrl</kbd>+<kbd>F</kbd></td><td><a href="#gelismis">Gelişmiş arama</a> panelini açar / kapatır.</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Arama kutusunu kapatır. Gelişmiş arama paneli açıksa önce paneli kapatır.</td></tr>
+  <tr><td>Menü tuşu ya da <kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Seçili sonucun sağ tık menüsünü açar.</td></tr>
+</table></div>
+
+<h3>Sağ tık menüsü</h3>
+<ul>
+  <li><strong>Aç</strong> ve <strong>Klasörünü aç</strong>.</li>
+  <li><strong>Yönetici olarak çalıştır</strong> — yalnızca programlar, kısayollar ve .bat/.cmd betikleri için; ağdaki öğelerde hiç çıkmaz.</li>
+  <li><strong>Yolu kopyala</strong> ve <strong>Dosyayı kopyala</strong>.</li>
+  <li><strong>'.xyz' uzantılı dosyaları gizle / tekrar göster</strong> — bkz. <a href="#tarama">gizlenen uzantılar</a>.</li>
+  <li><strong>Listeden kaldır</strong> — yalnızca “Son açılanlar” listesinde.</li>
+  <li>E-postalarda: <strong>Konuyu kopyala</strong>, <strong>Gönderenin adresini kopyala</strong>. Web sonuçlarında: <strong>Adresi kopyala</strong>.</li>
+</ul>
+
+<h3>Sürükle-bırak</h3>
+<p>
+  Bir sonucu fareyle tutup bir klasöre, masaüstüne ya da bir e-postaya sürükleyebilirsiniz. Bırakınca dosyanın
+  <strong>kopyası</strong> oluşur (Windows'ta tuşla isterseniz kısayolu da oluşturabilirsiniz). Sürükleme hiçbir zaman dosyayı
+  <strong>taşımaz</strong>; aynı diskte bile asıl dosya yerinde kalır.
+</p>
+
+<div class="box">
+  <p><strong>Shift Search dosyalarınızı değiştirmez.</strong> Hiçbir dosyayı silmez, adını değiştirmez, taşımaz ya da içine yazmaz.
+  Menüde silme ya da yeniden adlandırma yoktur; <kbd>Delete</kbd> ve <kbd>F2</kbd> tuşları yalnızca arama kutusundaki yazıyı etkiler.
+  Shift Search yalnızca kendi klasörüne yazar (<a href="#gizlilik">aşağıda</a>). Bir dosyayı açtığınızda o dosyayla ne olacağı,
+  açan programa (örneğin Excel'e) ve size bağlıdır.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="klasorde">12. Gezgin'den “Bu klasörde ara”</h2>
+<p>
+  Dosya Gezgini'nde bir klasör açıkken kısayol tuşuna basarsanız, Shift Search o klasörü tanır ve kutunun yanında
+  klasörün adını taşıyan bir düğme gösterir. <kbd>Tab</kbd>'a basınca (ya da düğmeye tıklayınca) arama yalnızca o klasörün
+  ve alt klasörlerinin içinde yapılır. Kutu boşken “Son açılanlar” da yalnızca o klasördekileri gösterir.
+</p>
+<div class="flow" aria-label="Tab ile mod değişimi">
+  <span class="chip on">Her yerde</span><span class="arrow">→ <kbd>Tab</kbd> →</span>
+  <span class="chip">Bu klasörde</span><span class="arrow">→ <kbd>Tab</kbd> →</span>
+  <span class="chip">Ağ</span><span class="arrow">→ <kbd>Tab</kbd> →</span>
+  <span class="chip on">Her yerde</span>
+</div>
+<ul>
+  <li>“Bu klasörde” yalnızca Gezgin'den açtığınızda; “Ağ” yalnızca ağ klasörü eklediyseniz çıkar. Olmayan adım atlanır.</li>
+  <li>Kutu boşken <kbd>Geri</kbd> tuşu ya da düğmedeki ✕, “Her yerde”ye döndürür.</li>
+  <li>Kutu her açıldığında “Her yerde” (ya da Gezgin klasörü) ile başlar; “Ağ” her seferinde yeniden seçilir.</li>
+  <li><strong>Ayarlar → Arama → Gezgin'den açınca o klasörde ara</strong> açıksa, Gezgin öndeyken arama doğrudan o klasörde başlar. Kapalıyken (varsayılan) klasör yalnızca önerilir.</li>
+  <li>“Bu bilgisayar” ya da Kitaplıklar gibi gerçek bir klasör olmayan yerlerde bu düğme çıkmaz.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="ag">13. Ağ klasörlerinde arama (salt okunur)</h2>
+<p>
+  İş yerinde ortak bir ağ klasörü kullanıyorsanız (örneğin <code>\\Sunucu\Paylaşım</code>), onu da aranabilir yapabilirsiniz.
+  <span class="term">(Ağ klasörü ya da “paylaşım”: başka bir bilgisayarda duran ve ağ üzerinden açtığınız klasör. Yolu <code>\\</code> ile başlar.)</span>
+</p>
+<h3>Nasıl eklenir?</h3>
+<ol class="steps">
+  <li><strong>Ayarlar → Ağ</strong> sayfasını açın.</li>
+  <li>Kutuya klasörün yolunu yazın, örneğin <code>\\Sunucu\Paylaşım</code> ya da içindeki bir klasör (<code>\\Sunucu\Paylaşım\Arşiv</code>). Ağ sürücüsü olarak bağladığınız bir harf de olur (ör. <code>Z:\</code>).</li>
+  <li><strong>Klasör ekle</strong>'ye basın. Klasör, bilgisayar boşta kalınca taranır; hemen taramak için <strong>Şimdi tara</strong>'ya basın.</li>
+  <li>Arama kutusunda <kbd>Tab</kbd> ile <strong>Ağ</strong> moduna geçin ve arayın.</li>
+</ol>
+<p>Yeni kurulumda hiç ağ klasörü yoktur; herkes kendi kullandığı klasörleri ekler.</p>
+
+<h3>Ağ ayrı tutulur</h3>
+<p>
+  Ağ klasörlerinin listesi yerel dosyalarınızın listesinden ayrı tutulur ve ikisi aynı sonuç listesinde karışmaz.
+  “Ağ” modunda yalnızca ağ dosyaları ve klasörleri aranır; programlar, e-postalar ve web sonuçları gösterilmez.
+  “Son açılanlar” da bu modda yalnızca ağdan açtıklarınızı gösterir.
+</p>
+
+<h3>Salt okunur: verilen sözler</h3>
+<p>
+  Ağ klasörleri genellikle birçok kişinin ortak işidir; bu yüzden Shift Search ağda <strong>yalnızca okur</strong>:
+</p>
+<ul>
+  <li>Ağda yalnızca klasörlerin içindeki adları <strong>listeler</strong>. Hiçbir dosyanın adını <strong>değiştirmez</strong>, <strong>silmez</strong>, <strong>taşımaz</strong>, yeni dosya ya da klasör <strong>oluşturmaz</strong>, içine <strong>yazmaz</strong>, özelliklerini değiştirmez.</li>
+  <li>Ağ klasörlerinin listesi ve taranma bilgileri ağa değil, <strong>sizin bilgisayarınızdaki</strong> Shift Search klasörüne kaydedilir.</li>
+  <li>Ağdaki bir sonucu sürüklemek ya da “Dosyayı kopyala” ile yapıştırmak her zaman <strong>kopya</strong> oluşturur; asıl dosya yerinde kalır.</li>
+  <li>Ağdaki öğelerde <strong>“Yönetici olarak çalıştır”</strong> seçeneği yoktur.</li>
+  <li><strong>Yönetici paylaşımları</strong> (adı <code>$</code> ile biten <code>C$</code>, <code>ADMIN$</code> gibi, bir bilgisayarın bütün diskini ya da sistem bölümlerini açan gizli paylaşımlar) eklenemez ve ayar dosyasına elle yazılsa bile taranmaz.</li>
+  <li>Ağ klasörleri sürekli izlenmez (yerel diskteki gibi “değişiklik haberi” dinlenmez); bu, karşı bilgisayarda açık bir bağlantı bırakmamak içindir.</li>
+</ul>
+
+<h3>Ne zaman taranır?</h3>
+<ul>
+  <li>Her ağ klasörü <strong>günde bir kez</strong>, bilgisayar boşta kalınca, en düşük öncelikle ve “Hafif” hız kurallarıyla yeniden taranır. Klasörler aynı anda değil, sırayla taranır.</li>
+  <li><strong>Şimdi tara</strong> (Ayarlar → Ağ) ya da <strong>Ağı şimdi tara</strong> (Tarama durumu) beklemeden, yine düşük öncelikle tarar.</li>
+  <li>Bu yüzden ağda bugün eklenen bir dosya, bir sonraki taramaya kadar listede görünmeyebilir.</li>
+</ul>
+
+<h3>Ağa ulaşılamazsa</h3>
+<ul>
+  <li>Sunucu kapalıysa ya da ağa bağlı değilseniz, <strong>son taramadaki liste korunur</strong> ve aramaya devam edebilirsiniz.</li>
+  <li>“Ağ” modunda kutunun altında <em>“… şu an ulaşılamıyor — liste son taramadan (dün 14:20)”</em> gibi bir not çıkar; listenin ne kadar eski olduğunu buradan görürsünüz.</li>
+  <li>Ulaşılamayan klasör bir saat sonra tekrar denenir. Tarama sırasında bağlantı koparsa yarım liste kullanılmaz, öncekisi korunur.</li>
+  <li>Ulaşılabilirlik denetimi çok kısa sürer (birkaç saniyeyi geçmez), böylece Shift Search kapalı bir sunucuyu beklerken donmaz.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="guncelleme">14. Otomatik güncelleme</h2>
+<p>
+  Shift Search kendini güncel tutar. Ayar <strong>Ayarlar → Genel → Otomatik güncelle</strong>'dir ve varsayılan olarak açıktır.
+</p>
+<h3>Nasıl işler?</h3>
+<ol class="steps">
+  <li><strong>Denetleme:</strong> program açıldıktan kısa süre sonra ve ardından <strong>günde bir kez</strong>, bu sayfanın bulunduğu GitHub sayfasındaki en son yayına bakar. İnternet yoksa birkaç saat sonra yeniden dener. Taslak ve deneme (beta) sürümleri dikkate alınmaz.</li>
+  <li><strong>İndirme:</strong> daha yeni bir sürüm varsa <code>Shift Search.exe</code>'nin yeni hâli, programın durduğu klasöre geçici bir adla indirilir.</li>
+  <li><strong>Doğrulama:</strong> indirilen dosyanın boyutu ve “parmak izi” GitHub'ın bildirdiğiyle karşılaştırılır. Tutmazsa dosya kullanılmaz, yeniden indirilir.
+    <span class="term">(Parmak izi, SHA-256: dosyanın içeriğinden hesaplanan bir sayı. Tek bir harf bile değişse sayı tamamen değişir; böylece bozuk ya da değiştirilmiş bir dosya hemen anlaşılır.)</span></li>
+  <li><strong>Kurulum, sessiz bir anda:</strong> Shift Search'ün arama kutusu ya da Ayarlar penceresi açık değilken ve klavyeye/fareye 2 dakikadır dokunulmamışken eski program dosyası yenisiyle değiştirilir ve Shift Search birkaç saniye içinde yeniden başlar. Siz yazarken ya da çalışırken asla araya girmez.</li>
+  <li><strong>Bildirim:</strong> yeni sürüm açılınca tepside <em>“Shift Search … sürümüne güncellendi.”</em> yazar. Ayarlarınız, dizininiz ve “Windows ile başlat” ayarı olduğu gibi kalır.</li>
+</ol>
+
+<h3>Otomatik güncelleme kapalıyken</h3>
+<ul>
+  <li>Yeni sürüm yine denetlenir ve indirilir, ama <strong>kendiliğinden kurulmaz</strong>. Tepside en fazla günde bir kez <em>“Shift Search … hazır”</em> bildirimi çıkar; bildirime tıklamak güncellemeyi hemen yapar.</li>
+  <li>İndirilmiş bir sürüm beklerken tepsi menüsünde de <strong>“Güncelle: … (yeniden başlat)”</strong> satırı görünür.</li>
+  <li><strong>Ayarlar → Genel</strong>'de programın sürümü, son denetimin ne zaman yapıldığı ve iki düğme bulunur: <strong>Şimdi denetle</strong> ve <strong>Şimdi güncelle</strong>. Açıkken de bu düğmelerle beklemeden güncelleyebilirsiniz.</li>
+</ul>
+
+<h3>Güvenlik önlemleri</h3>
+<ul>
+  <li>Shift Search bir <strong>ağ klasöründen</strong> çalıştırılıyorsa kendini <strong>asla</strong> güncellemez, çünkü ağda hiçbir dosyaya yazmaz. Yeni sürüm yalnızca haber verilir; Ayarlar'daki <strong>İndirme sayfası</strong> düğmesi bu sayfayı açar, yeni dosyayı kendiniz kopyalarsınız.</li>
+  <li>Değiştirme sırasında bir şey ters giderse (dosya değiştirilemezse ya da yeni sürüm başlamazsa) <strong>eski sürüm geri konur</strong> ve <em>“Shift Search güncellenemedi”</em> uyarısı çıkar.</li>
+  <li>Eski sürümün dosyası (<code>Shift Search.exe.old</code>) ve yarım kalmış indirmeler, program bir sonraki açılışta kendiliğinden silinir.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="gizlilik">15. Gizlilik: verileriniz nerede?</h2>
+<div class="box">
+  <p><strong>Kısaca:</strong> her şey bilgisayarınızda kalır. Shift Search dosya listenizi, ayarlarınızı, e-postalarınızı ya da
+  tarayıcı geçmişinizi hiçbir yere göndermez.</p>
+</div>
+<h3>Ne nerede saklanır?</h3>
+<p>Shift Search'ün kendi dosyaları şu klasördedir: <code>%LOCALAPPDATA%\WinSearch</code>
+<span class="term">(Bu, Windows'ta her kullanıcıya ait gizli bir klasördür; Dosya Gezgini'nin adres çubuğuna aynen yazıp <kbd>Enter</kbd>'a basarak açabilirsiniz.)</span></p>
+<div class="tablewrap"><table>
+  <tr><th>Dosya / klasör</th><th>İçinde ne var?</th></tr>
+  <tr><td><code>index.bin</code>, <code>delta.bin</code></td><td>Yerel dosya ve klasör adlarının listesi (dizin) ve son taramadan beri olan değişiklikler.</td></tr>
+  <tr><td><code>network.bin</code>, <code>network.json</code></td><td>Ağ klasörlerinin listesi ve her birinin ne zaman tarandığı.</td></tr>
+  <tr><td><code>mail\</code></td><td>Thunderbird e-postalarının dizini ve açtığınız e-postaların geçici kopyaları.</td></tr>
+  <tr><td><code>settings.json</code></td><td>Ayarlarınız (kısayol, tema, öncelikli/hariç klasörler, ağ klasörleri…).</td></tr>
+  <tr><td><code>usage.json</code></td><td>Shift Search'ten açtıklarınız (“Son açılanlar” ve öğrenen sıralama için).</td></tr>
+  <tr><td><code>log.txt</code></td><td>Sorun gidermek için kısa kayıtlar (1 MB'ı geçince eskisi <code>log.txt.old</code> olur).</td></tr>
+</table></div>
+<p>Tarayıcı geçmişi ve yer imleri bu klasöre <strong>yazılmaz</strong>; yalnızca program çalışırken bellekte tutulur.
+Güncelleme sırasında indirilen yeni sürüm, kısa bir süre programın kendi yanında (exe'nin bulunduğu klasörde) durur.</p>
+<ul>
+  <li>Bu dosyalar <strong>hiçbir zaman internete yüklenmez</strong>.</li>
+  <li>İndirdiğiniz <code>Shift Search.exe</code> içinde başka birinin dosya listesi, ayarı, e-postası ya da geçmişi <strong>yoktur</strong>. Program yeni bir bilgisayarda sıfırdan başlar ve listesini o bilgisayarda kendisi kurar.</li>
+  <li>Yeni kurulumda öncelikli klasör, hariç tutulan klasör ve ağ klasörü <strong>yoktur</strong>; herkes kendininkini ekler.</li>
+</ul>
+<h3>Shift Search ağa ne zaman bağlanır?</h3>
+<ul>
+  <li><strong>Sizin eklediğiniz ağ klasörleri:</strong> klasörleri listelemek ve sunucunun açık olup olmadığını anlamak için. Açıklık denetimi yalnızca bir bağlantı kurup kapatmaktır; karşıya veri gönderilmez.</li>
+  <li><strong>Günlük güncelleme denetimi:</strong> GitHub'a, yalnızca bu sayfanın bulunduğu yayın sayfasına. Bu sırada yalnızca “en son sürüm hangisi?” diye sorulur ve yeni sürüm varsa exe indirilir. Hesap ya da giriş kullanılmaz; sizinle, bilgisayarınızla ya da dosyalarınızla ilgili hiçbir bilgi gönderilmez (istekte yalnızca genel bir program adı bulunur).</li>
+  <li>Bunların dışında Shift Search kendiliğinden internete bağlanmaz. Bir web sonucunu açtığınızda sayfayı açan sizin tarayıcınızdır.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="ayarlar">16. Ayarlar sayfaları</h2>
+<p>Ayarlar penceresi tepsi menüsünden açılır. Yaptığınız değişiklikler hemen geçerli olur ve kaydedilir; “Kaydet” düğmesi yoktur.</p>
+<div class="tablewrap"><table>
+  <tr><th>Sayfa</th><th>Neler var?</th></tr>
+  <tr><td><strong>Genel</strong></td><td>Kısayol, Windows ile başlat, simgeyi görev çubuğunda her zaman göster, tema (Koyu / Açık); en altta sürüm bilgisi, <strong>Otomatik güncelle</strong> ve <strong>Şimdi denetle</strong> / <strong>Şimdi güncelle</strong> düğmeleri (<a href="#guncelleme">yukarıda</a>).</td></tr>
+  <tr><td><strong>Arama</strong></td><td>Gezgin'den açınca o klasörde ara, öncelikli klasörler, hariç tutulan klasörler.</td></tr>
+  <tr><td><strong>Gizlenen uzantılar</strong></td><td>“Daha fazla göster” arkasına alınacak dosya türleri; uzantı arama, ekleme, varsayılanlara dönme.</td></tr>
+  <tr><td><strong>E-postalar</strong></td><td>Thunderbird e-postalarında ara (aç/kapat), yeni e-postaları şimdi tara, baştan dizinle, e-posta dizinini sil.</td></tr>
+  <tr><td><strong>Tarayıcılar</strong></td><td>Tarayıcı geçmişinde ara (aç/kapat), geçmişi şimdi yeniden oku.</td></tr>
+  <tr><td><strong>Ağ</strong></td><td>Ağ klasörleri ekle/kaldır, ağ klasörlerini şimdi tara.</td></tr>
+  <tr><td><strong>Tarama</strong></td><td>Tarama hızı (Hafif / Dengeli / Maksimum), dosyaları şimdi tara.</td></tr>
+  <tr><td><strong>Tarama durumu</strong></td><td>Dizinin canlı durumu (<a href="#durum">yukarıda</a>).</td></tr>
+</table></div>
+
+<!-- ============================================================ -->
+<h2 id="sss">17. Sorun giderme ve sık sorulanlar</h2>
+
+<h3>Bir dosyayı bulamıyorum.</h3>
+<ol>
+  <li><strong>Tarama durumu</strong> sayfasına bakın. İlk tarama bitmemiş olabilir; “Bilgisayarın boşta kalması bekleniyor” yazıyorsa <strong>Şimdi tara</strong>'ya basın ya da bir süre bilgisayarı kullanmayın.</li>
+  <li>Dosyanın bulunduğu disk “Sürücüler” listesinde var mı? Bulut sürücüleri ve ağ sürücüleri yerel taramaya girmez.</li>
+  <li><strong>Ayarlar → Arama → Hariç tutulan klasörler</strong> listesinde o klasör ya da üst klasörlerinden biri var mı?</li>
+  <li>Dosya <code>AppData</code>, Windows ya da geçici dosyalar klasöründe mi? Bu yerler taranmaz.</li>
+  <li>Sonuçların sonunda <strong>“Daha fazla göster”</strong> satırı var mı? Dosya türü gizlenen uzantılardan biri olabilir; uzantıyı da yazarak arayın (ör. <code>ayar .ini</code>).</li>
+  <li>Ağdaki bir dosyaysa: <kbd>Tab</kbd> ile <strong>Ağ</strong> moduna geçtiniz mi? Dosya son ağ taramasından sonra eklendiyse <strong>Ağı şimdi tara</strong>'ya basın.</li>
+  <li>Hâlâ yoksa tepsi menüsünden <strong>Yeniden tara</strong> deyin.</li>
+</ol>
+
+<h3>Kısayol çalışmıyor.</h3>
+<p>Başka bir program aynı tuş birleşimini kullanıyor olabilir. Tepsi simgesine çift tıklayarak aramayı açın ve <strong>Ayarlar → Genel → Kısayol</strong>'dan başka bir birleşim seçin.</p>
+
+<h3>Bilgisayar yavaşladı.</h3>
+<p><strong>Ayarlar → Tarama</strong>'da hızın <strong>Hafif</strong> olduğundan emin olun. Maksimum hız, tarama süresince bilgisayarı yavaşlatabilir.</p>
+
+<h3>Bir e-postayı açamıyorum.</h3>
+<p>“E-posta taşınmış, yeniden dizinleniyor” derse birkaç saniye sonra tekrar deneyin. Sorun sürerse <strong>Ayarlar → E-postalar → Tümünü yeniden dizinle</strong>.</p>
+
+<h3>“Bu öğe artık yok” diyor.</h3>
+<p>Dosya, liste güncellenmeden hemen önce taşınmış ya da silinmiş olabilir. Liste kısa süre içinde kendini düzeltir.</p>
+
+<h3>Kayıtlar (log) nerede?</h3>
+<p><code>%LOCALAPPDATA%\WinSearch\log.txt</code>. Bir sorunu bildirirken bu dosyayı göndermeden önce içine bakın: klasör ve dosya yolları içerebilir.</p>
+
+<h3>Programı başka bir klasöre taşıyabilir miyim?</h3>
+<p>Evet. Önce tepsiden <strong>Çıkış</strong> deyin, exe'yi taşıyın ve yeni yerinden açın. Ayarlarınız ve dizininiz <code>%LOCALAPPDATA%\WinSearch</code>'te durduğu için kaybolmaz; “Windows ile başlat” kaydı da kendiliğinden yeni yere çevrilir.</p>
+
+<h3>Baştan başlamak istiyorum.</h3>
+<p>Tepsiden <strong>Çıkış</strong> deyin, <code>%LOCALAPPDATA%\WinSearch</code> klasörünü silin ve programı yeniden açın. Bütün ayarlar sıfırlanır ve tarama baştan yapılır.</p>
+
+<!-- ============================================================ -->
+<h2 id="kaldirma">18. Kaldırma</h2>
+<ol class="steps">
+  <li>Tepsi simgesine sağ tıklayıp <strong>Windows ile başlat</strong> işaretini kaldırın (açıksa). Bu, Windows'un başlangıç listesindeki satırı siler.</li>
+  <li>Aynı menüden <strong>Çıkış</strong> deyin.</li>
+  <li><code>Shift Search.exe</code> dosyasını silin.</li>
+  <li>İsterseniz <code>%LOCALAPPDATA%\WinSearch</code> klasörünü de silin. Bu klasörde yalnızca Shift Search'ün kendi listeleri ve ayarları vardır; dosyalarınız, e-postalarınız ya da tarayıcı geçmişiniz silinmez.</li>
+</ol>
+<p>
+  Shift Search bunların dışında bilgisayarınıza bir şey kurmaz. Yalnızca Windows'un kendi ayarlarında, bildirimlerde
+  adının ve simgesinin görünmesi ve tepsi simgesinin görev çubuğunda gösterilmesi için sizin kullanıcı hesabınıza ait
+  birkaç küçük kayıt kalır; bunlar zararsızdır ve programın kendisini çalıştırmaz.
+</p>
+
+<footer>
+  Shift Search — dosya, program, e-posta ve web geçmişi için hızlı arama. Bu sayfa programın kodu okunarak hazırlanmıştır;
+  ekranda gördüğünüz yazılar sürümden sürüme küçük farklar gösterebilir.
+</footer>
+
+</div>
+</body>
+</html>
